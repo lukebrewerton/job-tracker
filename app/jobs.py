@@ -65,7 +65,7 @@ def last_change(user_id: uuid.UUID) -> sa.Subquery:
     )
 
 
-def _select_rows(user_id: uuid.UUID) -> tuple[sa.Select[Any], sa.ColumnElement[datetime]]:
+def _select_rows(user_id: uuid.UUID) -> tuple[sa.Select[Job, datetime], sa.ColumnElement[datetime]]:
     last = last_change(user_id)
     last_at = sa.func.coalesce(last.c.changed_at, Job.created_at)
     query = (
@@ -126,19 +126,19 @@ async def list_jobs(
         .limit(page_size)
         .offset((page - 1) * page_size)
     )
-    rows = [JobRow(job, last) for job, last in (await db.execute(query)).tuples()]
+    rows = [JobRow(job, last) for job, last in (await db.execute(query))]
 
     counts = dict.fromkeys(JobStatus, 0)
     by_status = await db.execute(
         sa.select(Job.status, sa.func.count()).where(Job.user_id == user_id).group_by(Job.status)
     )
-    counts.update(dict(by_status.tuples().all()))
+    counts.update(dict(by_status.all()))
     return rows, total, counts
 
 
 async def get_job(db: AsyncSession, user_id: uuid.UUID, job_id: uuid.UUID) -> JobRow | None:
     query, _ = _select_rows(user_id)
-    row = (await db.execute(query.where(Job.id == job_id))).tuples().one_or_none()
+    row = (await db.execute(query.where(Job.id == job_id))).one_or_none()
     return JobRow(*row) if row else None
 
 
@@ -205,7 +205,7 @@ async def _set_status(db: AsyncSession, job: Job, status: JobStatus, *, today: d
     return True
 
 
-def _select_for_status_change(user_id: uuid.UUID) -> sa.Select[tuple[Job]]:
+def _select_for_status_change(user_id: uuid.UUID) -> sa.Select[Job]:
     # Locked until the transaction ends, so two concurrent changes to one job can't
     # both see the old status and both record what is really a single change.
     return sa.select(Job).where(Job.user_id == user_id).with_for_update()
@@ -398,7 +398,7 @@ async def company_matches(
         .group_by(Job.company, Job.status)
     )
     matches: dict[str, dict[JobStatus, int]] = defaultdict(dict)
-    for company, status, count in rows.tuples():
+    for company, status, count in rows:
         if company_matches_query(company, query):
             matches[company][status] = count
     return sorted(matches.items(), key=lambda item: (-sum(item[1].values()), item[0].lower()))
