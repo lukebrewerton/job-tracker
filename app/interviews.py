@@ -139,7 +139,7 @@ async def grouped(db: AsyncSession, user_id: uuid.UUID, *, now: datetime) -> Gro
         )
     )
     return Groups(
-        upcoming=list(upcoming.tuples()),
-        not_yet_scheduled=list(unscheduled.tuples()),
-        past=list(past.tuples()),
+        upcoming=list(upcoming),
+        not_yet_scheduled=list(unscheduled),
+        past=list(past),
     )

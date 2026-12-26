@@ -86,7 +86,7 @@ async def _counts(db: AsyncSession, user_id: uuid.UUID) -> Counts:
     rows = await db.execute(
         sa.select(Job.status, sa.func.count()).where(Job.user_id == user_id).group_by(Job.status)
     )
-    by_status.update(dict(rows.tuples().all()))
+    by_status.update(dict(rows.all()))
 
     applied_ever = (
         await db.execute(
@@ -156,7 +156,7 @@ async def build(
         "still_to_apply": still_to_apply,
         "no_response": no_response,
     }
-    for job, changed_at in candidates.tuples():
+    for job, changed_at in candidates:
         days = (today - timezones.date_in(changed_at, timezone)).days
         attention = attention_for(
             job.status,
@@ -184,6 +184,6 @@ async def build(
         needs_follow_up=needs_follow_up,
         still_to_apply=still_to_apply,
         no_response_candidates=no_response,
-        upcoming_interviews=list(shown.tuples()),
+        upcoming_interviews=list(shown),
         upcoming_interviews_total=total,
     )
